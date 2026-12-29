@@ -5,7 +5,6 @@ import { Bell, BookOpen, Building2, ClipboardCheck, FileText, LayoutGrid, Plus, 
 import { RequireAuth } from "@/components/auth-guard";
 import { useMe } from "@/features/auth/hooks/use-auth";
 import { useOpenEscalationTotal, usePendingReportTotal } from "@/features/governance/hooks";
-import { useTeacherVerifications } from "@/features/users/hooks";
 
 function DashboardContent() {
   const me = useMe();
@@ -102,12 +101,11 @@ function DashboardContent() {
 }
 
 function SubAdminDashboard({ name, college }: { name: string; college: string }) {
-  const teachers = useTeacherVerifications({ status: "PENDING_VERIFICATION", limit: 100 });
   const reports = usePendingReportTotal();
   const escalations = useOpenEscalationTotal();
   const pendingCount = reports.data !== undefined && escalations.data !== undefined ? reports.data + escalations.data : undefined;
   const shortcuts = [
-    { href: "/teachers", title: "Teachers", description: "Verify teacher registrations.", icon: Users, count: teachers.data?.length },
+    { href: "/teachers", title: "Teachers", description: "Verify teacher registrations.", icon: Users, count: undefined },
     { href: "/cr-co-cr", title: "CR and Co-CR", description: "Manage representatives for each batch.", icon: ClipboardCheck, count: undefined },
     { href: "/reports", title: "Reports", description: "Review reports and escalations.", icon: FileText, count: pendingCount },
     { href: "/platform-files", title: "Platform files", description: "Browse files shared with everyone.", icon: LayoutGrid, count: undefined },
