@@ -42,6 +42,9 @@ function DashboardContent() {
   }
 
   const shortcuts = [
+    ...(user.roles.some((role) => role.role === "CR" || role.role === "CO_CR")
+      ? [{ href: "/review-queue", title: "Review queue", description: "Review resources shared with your assigned department and session.", icon: ClipboardCheck }]
+      : []),
     { href: "/semesters", title: "Semesters", description: "Open the notes for each semester, course and teacher.", icon: LayoutGrid },
     { href: "/colleges", title: "Other departments and colleges", description: "Browse what other departments and colleges share.", icon: Building2 },
     { href: "/my-uploads", title: "My uploads", description: "See what is approved, in review or rejected.", icon: Upload },
