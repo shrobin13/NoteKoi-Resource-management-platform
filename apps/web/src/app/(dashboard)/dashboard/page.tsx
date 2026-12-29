@@ -1,10 +1,62 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, BookOpen, Building2, ClipboardCheck, FileText, LayoutGrid, Plus, Upload, UserRound, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BookOpen,
+  Building2,
+  Flag,
+  FolderOpen,
+  Inbox,
+  LayoutGrid,
+  Plus,
+  Send,
+  ShieldAlert,
+  Upload,
+  UserCog,
+} from "lucide-react";
 import { RequireAuth } from "@/components/auth-guard";
+import { StatePanel } from "@/components/state-panel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks/use-auth";
 import { useOpenEscalationTotal, usePendingReportTotal } from "@/features/governance/hooks";
+
+function QuickRow({
+  href,
+  title,
+  description,
+  icon: Icon,
+  count,
+}: {
+  href: string;
+  title: string;
+  description: string;
+  icon: React.ComponentType<{ className?: string }>;
+  count?: number;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group flex min-h-14 items-center gap-3 rounded-[var(--radius-card)] border border-[var(--line)] bg-[var(--surface-1)] px-4 py-3 shadow-[var(--shadow-resting)] transition-[background-color,border-color] duration-[var(--dur-micro)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)]"
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] bg-[var(--surface-2)] text-[var(--text-2)]">
+        <Icon className="size-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium text-[var(--text-1)]">{title}</span>
+        <span className="block truncate text-[13px] text-[var(--text-3)]">{description}</span>
+      </span>
+      {count !== undefined && count > 0 ? (
+        <Badge variant="warning" className="tnum shrink-0">
+          {count} pending
+        </Badge>
+      ) : null}
+      <ArrowRight className="size-4 shrink-0 text-[var(--text-3)] transition-transform duration-[var(--dur-micro)] group-hover:translate-x-0.5" aria-hidden="true" />
+    </Link>
+  );
+}
 
 function DashboardContent() {
   const me = useMe();
@@ -13,92 +65,142 @@ function DashboardContent() {
 
   const profile = user.profile;
   const college = profile?.kind === "student" ? profile.college.name : profile?.kind === "teacher" ? profile.college.name : "";
-  const department = profile?.kind === "student" ? profile.department.name : profile?.kind === "teacher" ? profile.departments.map((item) => item.name).join(", ") : "";
+  const department =
+    profile?.kind === "student"
+      ? profile.department.name
+      : profile?.kind === "teacher"
+        ? profile.departments.map((item) => item.name).join(", ")
+        : "";
   const session = profile?.kind === "student" ? profile.session.name : "";
-  const roleLabel = user.roles.some((role) => role.role === "CR" || role.role === "CO_CR") ? "CR" : user.type === "STUDENT" ? "Student" : user.type === "TEACHER" ? "Teacher" : "Admin";
+  const isPlatformAdmin = user.roles.some((role) => role.role === "PLATFORM_ADMIN");
+  const isSubAdmin = user.roles.some((role) => role.role === "SUB_ADMIN");
+  const isCr = user.roles.some((role) => role.role === "CR" || role.role === "CO_CR");
+  const roleLabel = isPlatformAdmin
+    ? "Platform Admin"
+    : isSubAdmin
+      ? "Sub Admin"
+      : isCr
+        ? ["CR", department, session].filter(Boolean).join(", ")
+        : user.type === "TEACHER"
+          ? "Teacher"
+          : "Student";
 
-  if (user.roles.some((role) => role.role === "PLATFORM_ADMIN")) {
-    const adminShortcuts = [
-      { href: "/admin/colleges", title: "Colleges", description: "Create and manage colleges.", icon: Building2 },
-      { href: "/admin/departments", title: "Departments", description: "Manage global departments and sessions.", icon: LayoutGrid },
-      { href: "/admin/courses", title: "Courses", description: "Maintain the semester course catalog.", icon: BookOpen },
-      { href: "/admin/sub-admins", title: "Sub Admins", description: "Appoint administrators for each college.", icon: UserRound },
-      { href: "/admin/audit-log", title: "Audit log", description: "Review privileged changes.", icon: ClipboardCheck },
-      { href: "/profile", title: "Profile and settings", description: "View your profile and display preferences.", icon: UserRound },
-    ] as const;
-    return <div className="dashboard-page">
-      <section className="welcome-card">
-        <h1>Welcome back, {user.name}</h1>
-        <p>Manage colleges, academic catalogs and administrator access across NoteKoi.</p>
-        <div className="badge-row"><span className="role-chip">Platform Admin</span></div>
-      </section>
-      <h2 className="shortcuts-title">Shortcuts</h2>
-      <div className="shortcuts-grid">{adminShortcuts.map(({ href, title, description, icon: Icon }) => <Link href={href} key={title} className="shortcut-card"><span className="shortcut-icon"><Icon /></span><strong>{title}</strong><span className="shortcut-description">{description}</span></Link>)}</div>
-    </div>;
+  if (isPlatformAdmin) {
+    return (
+      <div className="mx-auto flex max-w-[var(--container-list)] flex-col gap-6">
+        <header className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-[32px] font-medium leading-[40px] tracking-[-0.015em] text-[var(--text-1)]">
+              Welcome back, {user.name}
+            </h1>
+            <Badge variant="outline">{roleLabel}</Badge>
+          </div>
+          <p className="text-[15px] text-[var(--text-2)]">
+            Manage colleges, academic catalogs, and administrator access across NoteKoi.
+          </p>
+        </header>
+        <section className="flex flex-col gap-2.5" aria-label="Platform administration">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">Administration</h2>
+          <QuickRow href="/admin/colleges" title="Colleges" description="Create and manage participating colleges." icon={Building2} />
+          <QuickRow href="/admin/courses" title="Courses" description="Maintain the semester course catalog." icon={BookOpen} />
+          <QuickRow href="/admin/sub-admins" title="Sub Admins" description="Appoint administrators for each college." icon={UserCog} />
+        </section>
+      </div>
+    );
   }
 
-  if (user.roles.some((role) => role.role === "SUB_ADMIN") && profile?.kind === "teacher") {
+  if (isSubAdmin && profile?.kind === "teacher") {
     return <SubAdminDashboard name={user.name} college={profile.college.name} />;
   }
 
-  const shortcuts = [
-    ...(user.roles.some((role) => role.role === "CR" || role.role === "CO_CR")
-      ? [{ href: "/review-queue", title: "Review queue", description: "Review resources shared with your assigned department and session.", icon: ClipboardCheck }]
-      : []),
-    { href: "/semesters", title: "Semesters", description: "Open the notes for each semester, course and teacher.", icon: LayoutGrid },
-    { href: "/colleges", title: "Other departments and colleges", description: "Browse what other departments and colleges share.", icon: Building2 },
-    { href: "/my-uploads", title: "My uploads", description: "See what is approved, in review or rejected.", icon: Upload },
-    { href: "/upload", title: "Upload a file", description: "Add notes to a semester and course.", icon: Plus },
-    { href: "/notifications", title: "Notifications", description: "Review results, shares and replies in one place.", icon: Bell },
-    { href: "/profile", title: "Profile and settings", description: "Your details, verification and display preferences.", icon: UserRound },
-  ] as const;
-
   if (user.type === "TEACHER" && profile?.kind === "teacher") {
-    const teacherShortcuts = [
-      ...(user.roles.some((role) => role.role === "CR" || role.role === "CO_CR")
-        ? [{ href: "/review-queue", title: "Review queue", description: "Review resources for your assigned department and session.", icon: ClipboardCheck }]
-        : []),
-      { href: "/my-files", title: "My files", description: "Manage your course files and batch permissions.", icon: LayoutGrid },
-      { href: "/published", title: "Published", description: "Review files shared with batches or everyone.", icon: Building2 },
-      { href: "/platform-files", title: "Platform files", description: "Browse teacher files shared across NoteKoi.", icon: Upload },
-      { href: "/my-files", title: "Upload a file", description: "Add a resource to one of your courses.", icon: Plus },
-      { href: "/notifications", title: "Notifications", description: "Review your latest updates.", icon: Bell },
-      { href: "/profile", title: "Profile and settings", description: "View your profile and display preferences.", icon: UserRound },
-    ] as const;
-    return <div className="dashboard-page">
-      <section className="welcome-card">
-        <h1>Welcome back, {user.name}</h1>
-        <p>Your teaching resources, ready to share with the right classes.</p>
-        <div className="badge-row"><span className="neutral-chip">{profile.college.name}</span>{profile.departments.map((item) => <span className="neutral-chip" key={item.id}>{item.name}</span>)}<span className="role-chip">Teacher</span></div>
-      </section>
-      <h2 className="shortcuts-title">Shortcuts</h2>
-      <div className="shortcuts-grid">{teacherShortcuts.map(({ href, title, description, icon: Icon }) => <Link href={href} key={title} className="shortcut-card"><span className="shortcut-icon"><Icon /></span><strong>{title}</strong><span className="shortcut-description">{description}</span></Link>)}</div>
-    </div>;
+    return (
+      <div className="mx-auto flex max-w-[var(--container-list)] flex-col gap-6">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display text-[32px] font-medium leading-[40px] tracking-[-0.015em] text-[var(--text-1)]">
+                Welcome back, {user.name}
+              </h1>
+              <Badge variant="outline">{isCr ? "Teacher, CR" : "Teacher"}</Badge>
+            </div>
+            <p className="text-[15px] text-[var(--text-2)]">
+              {[college, department].filter(Boolean).join(" — ")}
+            </p>
+          </div>
+          <Button asChild className="shrink-0">
+            <Link href="/my-files">
+              <Plus className="size-4" aria-hidden="true" />
+              Upload a file
+            </Link>
+          </Button>
+        </header>
+        <section className="flex flex-col gap-2.5" aria-label="Teaching workspace">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">Continue</h2>
+          <QuickRow href="/my-files" title="My files" description="Draft and organize course files and batch permissions." icon={FolderOpen} />
+          <QuickRow href="/published" title="Published" description="Review files shared with batches or everyone." icon={Send} />
+          {isCr ? (
+            <QuickRow href="/review-queue" title="Review queue" description="Check resources submitted for your assigned batch." icon={Inbox} />
+          ) : null}
+        </section>
+      </div>
+    );
   }
 
+  /* Student / CR / Co-CR Dashboard — no duplicate 6-tile shortcut grid */
   return (
-    <div className="dashboard-page">
-      <section className="welcome-card">
-        <h1>Welcome back, {user.name}</h1>
-        <p>NoteKoi keeps your class notes organised by semester and course. Files you upload are checked by your CR before your batch can see them.</p>
-        <div className="badge-row">
-          {college ? <span className="neutral-chip">{college}</span> : null}
-          {department ? <span className="neutral-chip">{department}</span> : null}
-          {session ? <span className="neutral-chip">{session}</span> : null}
-          <span className="role-chip">{roleLabel}</span>
+    <div className="mx-auto flex max-w-[var(--container-list)] flex-col gap-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-[32px] font-medium leading-[40px] tracking-[-0.015em] text-[var(--text-1)]">
+              Welcome back, {user.name}
+            </h1>
+            <Badge variant="outline">{roleLabel}</Badge>
+          </div>
+          <p className="text-[15px] text-[var(--text-2)]">
+            {college || "Your course library, organized by semester and course."}
+          </p>
         </div>
-      </section>
-
-      <h2 className="shortcuts-title">Shortcuts</h2>
-      <div className="shortcuts-grid">
-        {shortcuts.map(({ href, title, description, icon: Icon }) => (
-          <Link href={href} key={title} className="shortcut-card">
-            <span className="shortcut-icon"><Icon /></span>
-            <strong>{title}</strong>
-            <span className="shortcut-description">{description}</span>
+        <Button asChild className="shrink-0">
+          <Link href="/upload">
+            <Plus className="size-4" aria-hidden="true" />
+            Upload a file
           </Link>
-        ))}
-      </div>
+        </Button>
+      </header>
+
+      {isCr ? (
+        <section className="flex flex-col gap-2.5" aria-label="Needs your review">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">
+            Needs your review
+          </h2>
+          <QuickRow
+            href="/review-queue"
+            title="Review queue"
+            description="Approve or return student uploads for your batch."
+            icon={Inbox}
+          />
+          <QuickRow
+            href="/admin/verifications"
+            title="Student verifications"
+            description="Verify classmates waiting for batch access."
+            icon={BadgeCheck}
+          />
+          <QuickRow
+            href="/admin/moderation"
+            title="Moderation"
+            description="Review flagged uploads and escalations."
+            icon={ShieldAlert}
+          />
+        </section>
+      ) : null}
+
+      <section className="flex flex-col gap-2.5" aria-label="Continue">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">Continue</h2>
+        <QuickRow href="/semesters" title="Semesters" description="Open notes organized by semester and course." icon={LayoutGrid} />
+        <QuickRow href="/my-uploads" title="My uploads" description="Track approved, in-review, and returned files." icon={Upload} />
+      </section>
     </div>
   );
 }
@@ -106,25 +208,48 @@ function DashboardContent() {
 function SubAdminDashboard({ name, college }: { name: string; college: string }) {
   const reports = usePendingReportTotal();
   const escalations = useOpenEscalationTotal();
-  const pendingCount = reports.data !== undefined && escalations.data !== undefined ? reports.data + escalations.data : undefined;
-  const shortcuts = [
-    { href: "/teachers", title: "Teachers", description: "Verify teacher registrations.", icon: Users, count: undefined },
-    { href: "/cr-co-cr", title: "CR and Co-CR", description: "Manage representatives for each batch.", icon: ClipboardCheck, count: undefined },
-    { href: "/reports", title: "Reports", description: "Review reports and escalations.", icon: FileText, count: pendingCount },
-    { href: "/platform-files", title: "Platform files", description: "Browse files shared with everyone.", icon: LayoutGrid, count: undefined },
-    { href: "/notifications", title: "Notifications", description: "Review your latest updates.", icon: Bell, count: undefined },
-    { href: "/profile", title: "Profile and settings", description: "View your profile and display preferences.", icon: UserRound, count: undefined },
-  ] as const;
+  const pendingCount =
+    reports.data !== undefined && escalations.data !== undefined ? reports.data + escalations.data : undefined;
 
-  return <div className="dashboard-page">
-    <section className="welcome-card">
-      <h1>Welcome back, {name}</h1>
-      <p>Keep teacher registrations, batch representatives and shared resources moving.</p>
-      <div className="badge-row"><span className="neutral-chip">{college}</span><span className="role-chip">Sub Admin</span></div>
-    </section>
-    <h2 className="shortcuts-title">Shortcuts</h2>
-    <div className="shortcuts-grid">{shortcuts.map(({ href, title, description, icon: Icon, count }) => <Link href={href} key={title} className="shortcut-card"><span className="shortcut-icon"><Icon /></span>{count && count > 0 ? <span className="shortcut-count" aria-label={`${count} pending`}>{count}</span> : null}<strong>{title}</strong><span className="shortcut-description">{description}</span></Link>)}</div>
-  </div>;
+  return (
+    <div className="mx-auto flex max-w-[var(--container-list)] flex-col gap-6">
+      <header className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="font-display text-[32px] font-medium leading-[40px] tracking-[-0.015em] text-[var(--text-1)]">
+            Welcome back, {name}
+          </h1>
+          <Badge variant="outline">Sub Admin</Badge>
+        </div>
+        <p className="text-[15px] text-[var(--text-2)]">{college}</p>
+      </header>
+
+      <section className="flex flex-col gap-2.5" aria-label="Needs your attention">
+        <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-3)]">
+          Needs your review
+        </h2>
+        {pendingCount === 0 ? (
+          <StatePanel
+            variant="queue"
+            title="No pending reports or escalations"
+            description="You are caught up for your college."
+            action={
+              <Button asChild variant="outline">
+                <Link href="/reports">Open reports</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <QuickRow
+            href="/reports"
+            title="Reports and escalations"
+            description="Review flagged resources and escalations for your college."
+            icon={Flag}
+            count={pendingCount}
+          />
+        )}
+      </section>
+    </div>
+  );
 }
 
 export default function DashboardPage() {

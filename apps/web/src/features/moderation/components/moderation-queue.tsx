@@ -5,24 +5,22 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
-import { EmptyState, ErrorState, LoadingState } from "@/components/states";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { StatePanel } from "@/components/state-panel";
+import { LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { env } from "@/lib/env";
+import { AUDIENCE_META, formatResourceState } from "@/features/resources/format";
 import { getErrorMessage } from "@/lib/api";
+import { env } from "@/lib/env";
 import { useApproveResource, useModerationQueue, useOpenResourceForReview, useRejectResource } from "../hooks";
 import type { ModerationQueueItem, ModerationQueueState } from "../types";
-
-const PAGE_SIZE = 20;
 
 const stateVariant = (state: string) => {
   if (state === "APPROVED") return "success" as const;
   if (state === "REJECTED") return "destructive" as const;
-  if (state === "PENDING") return "warning" as const;
+  if (state === "PENDING" || state === "IN_REVIEW") return "warning" as const;
   return "secondary" as const;
 };
 
@@ -34,6 +32,11 @@ export function ModerationQueue() {
   const approve = useApproveResource();
   const reject = useRejectResource();
   const isMutating = open.isPending || approve.isPending || reject.isPending;
+  const isForbidden =
+    queue.isError &&
+    queue.error instanceof Error &&
+    "status" in queue.error &&
+    queue.error.status === 403;
 
   const runAction = async (action: () => Promise<unknown>): Promise<boolean> => {
     try {
@@ -50,39 +53,74 @@ export function ModerationQueue() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Moderation queue" description="Review student uploads in your assigned batches or college." />
-      <div className="flex justify-end">
-        <div className="w-full sm:w-52">
-          <Select
-            aria-label="Filter moderation queue"
-            value={state}
-            onChange={(event) => {
-              setState(event.target.value as ModerationQueueState | "ALL");
-              setPage(1);
-            }}
-          >
-            <option value="ALL">All open items</option>
-            <option value="PENDING">Pending</option>
-            <option value="IN_REVIEW">In review</option>
-          </Select>
+      <PageHeader
+        title="Moderation queue"
+        description="Review uploads within your assigned batch or college scope. Every decision is audited."
+      />
+
+      {!isForbidden ? (
+        <div className="flex justify-end">
+          <div className="w-full sm:w-52">
+            <Select
+              aria-label="Filter moderation queue"
+              value={state}
+              onChange={(event) => {
+                setState(event.target.value as ModerationQueueState | "ALL");
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All open items</option>
+              <option value="PENDING">Pending review</option>
+              <option value="IN_REVIEW">In review</option>
+            </Select>
+          </div>
         </div>
-      </div>
+      ) : null}
 
       {queue.isPending ? <LoadingState label="Loading moderation queue…" /> : null}
-      {queue.isError ? (
-        <ErrorState
+
+      {isForbidden ? (
+        <StatePanel
+          variant="restricted"
+          title="No moderation scope"
+          description="Your account has no active CR, Co-CR, or Sub Admin role for a batch or college."
+          action={
+            <Button asChild variant="outline">
+              <Link href="/dashboard">Back to dashboard</Link>
+            </Button>
+          }
+        />
+      ) : queue.isError ? (
+        <StatePanel
+          variant="error"
           title="Could not load moderation queue"
-          description={queue.error instanceof Error ? queue.error.message : undefined}
-          onRetry={() => void queue.refetch()}
+          description={getErrorMessage(queue.error)}
+          action={
+            <Button type="button" variant="outline" onClick={() => void queue.refetch()}>
+              Retry
+            </Button>
+          }
         />
       ) : null}
-      {queue.isError && queue.error instanceof Error && "status" in queue.error && queue.error.status === 403 ? (
-        <Alert variant="warning">
-          <AlertTitle>No moderation scope</AlertTitle>
-          <AlertDescription>Your account has no active moderation role for a batch or college.</AlertDescription>
-        </Alert>
+
+      {queue.data && queue.data.items.length === 0 ? (
+        <StatePanel
+          variant="queue"
+          title="No resources need review"
+          description={
+            state === "ALL"
+              ? "All uploads in your assigned scope have been handled."
+              : "No items match the selected review state."
+          }
+          action={
+            state !== "ALL" ? (
+              <Button type="button" variant="outline" onClick={() => setState("ALL")}>
+                Show all open items
+              </Button>
+            ) : undefined
+          }
+        />
       ) : null}
-      {queue.data && queue.data.items.length === 0 ? <EmptyState title="No resources need review" /> : null}
 
       <ul className="flex flex-col gap-3">
         {queue.data?.items.map((item) => (
@@ -100,12 +138,30 @@ export function ModerationQueue() {
 
       {queue.data && queue.data.totalPages > 1 ? (
         <nav aria-label="Moderation queue pages" className="flex items-center justify-center gap-3">
-          <Button type="button" variant="outline" size="icon" aria-label="Previous page" disabled={page <= 1 || queue.isFetching} onClick={() => setPage((value) => Math.max(1, value - 1))}>
-            <ChevronLeft aria-hidden />
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label="Previous page"
+            disabled={page <= 1 || queue.isFetching}
+            onClick={() => setPage((value) => Math.max(1, value - 1))}
+          >
+            <ChevronLeft aria-hidden="true" />
           </Button>
-          <span className="min-w-28 text-center text-sm text-muted-foreground">Page {queue.data.page} of {queue.data.totalPages}</span>
-          <Button type="button" variant="outline" size="icon" aria-label="Next page" disabled={page >= queue.data.totalPages || queue.isFetching} onClick={() => setPage((value) => Math.min(queue.data?.totalPages ?? value, value + 1))}>
-            <ChevronRight aria-hidden />
+          <span className="min-w-28 text-center text-sm text-muted-foreground nk-tabular">
+            Page {queue.data.page} of {queue.data.totalPages}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="min-h-11 min-w-11"
+            aria-label="Next page"
+            disabled={page >= queue.data.totalPages || queue.isFetching}
+            onClick={() => setPage((value) => Math.min(queue.data?.totalPages ?? value, value + 1))}
+          >
+            <ChevronRight aria-hidden="true" />
           </Button>
         </nav>
       ) : null}
@@ -129,11 +185,14 @@ function ModerationRow({
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const isPending = item.versionState === "PENDING";
+  const audience = AUDIENCE_META[item.audience];
+  const AudienceIcon = audience.icon;
+  const trimmedLen = reason.trim().length;
 
   const submitReject = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (reason.trim().length < 10 || reason.trim().length > 500) {
-      toast.error("Give the uploader a reason between 10 and 500 characters");
+    if (trimmedLen < 5 || trimmedLen > 500) {
+      toast.error("Give the uploader a reason between 5 and 500 characters");
       return;
     }
 
@@ -149,45 +208,64 @@ function ModerationRow({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <h2 className="break-words text-base font-semibold">{item.title}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {item.course.name}{item.session ? ` · ${item.session.name}` : ""} · {item.uploader.name}
+            <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground/80">{item.course.name}</span>
+              {item.session ? <span>{item.session.name}</span> : null}
+              <span>{item.uploader.name}</span>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge variant={stateVariant(item.state)}>{item.state.replaceAll("_", " ")}</Badge>
-            {item.versionState ? <Badge variant={stateVariant(item.versionState)}>v{item.versionNo} {item.versionState.replaceAll("_", " ")}</Badge> : null}
-            <Badge variant="outline">{item.audience}</Badge>
+            <Badge variant={stateVariant(item.state)}>{formatResourceState(item.state)}</Badge>
+            {item.versionState ? (
+              <Badge variant={stateVariant(item.versionState)} className="nk-tabular">
+                v{item.versionNo} {formatResourceState(item.versionState)}
+              </Badge>
+            ) : null}
+            <Badge variant="outline" className="gap-1">
+              <AudienceIcon className="size-3.5" aria-hidden="true" />
+              {audience.label}
+            </Badge>
           </div>
         </div>
 
         {item.description ? <p className="text-sm text-muted-foreground">{item.description}</p> : null}
+
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
-          <Link href={`/resources/${item.id}`} className="inline-flex items-center gap-1 text-sm font-medium hover:underline">
-            Open details <ExternalLink className="size-3.5" aria-hidden />
+          <Link
+            href={`/resources/${item.id}`}
+            className="inline-flex min-h-10 items-center gap-1 text-sm font-medium hover:text-primary hover:underline"
+          >
+            Open details <ExternalLink className="size-3.5" aria-hidden="true" />
           </Link>
           <div className="flex flex-wrap gap-2">
             {isPending ? (
-              <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onOpen}>
-                <Eye aria-hidden /> Start review
+              <Button type="button" variant="secondary" size="sm" className="min-h-10" disabled={busy} onClick={onOpen}>
+                <Eye className="size-4" aria-hidden="true" /> Start review
               </Button>
-            ) : null}
-            {!isPending ? (
+            ) : (
               <>
-                <Button type="button" size="sm" disabled={busy} onClick={onApprove}>
-                  <Check aria-hidden /> Approve
+                <Button type="button" size="sm" className="min-h-10" disabled={busy} onClick={onApprove}>
+                  <Check className="size-4" aria-hidden="true" /> Approve
                 </Button>
-                <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setRejecting((value) => !value)}>
-                  <X aria-hidden /> Reject
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-10"
+                  disabled={busy}
+                  onClick={() => setRejecting((value) => !value)}
+                >
+                  <X className="size-4" aria-hidden="true" /> Reject
                 </Button>
               </>
-            ) : null}
+            )}
           </div>
         </div>
 
         {isPending ? null : (
           <a
             href={`${env.apiBaseUrl}/resources/${encodeURIComponent(item.id)}/download`}
-            className="w-fit text-xs text-muted-foreground underline underline-offset-2"
+            className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
           >
             Download current version
           </a>
@@ -195,19 +273,30 @@ function ModerationRow({
 
         {rejecting ? (
           <form className="flex flex-col gap-3 border-t pt-3" onSubmit={submitReject}>
-            <label htmlFor={`reject-reason-${item.id}`} className="text-sm font-medium">Reason for rejection</label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={`reject-reason-${item.id}`} className="text-sm font-medium">
+                Reason for rejection
+              </label>
+              <span className="text-xs text-muted-foreground nk-tabular">{trimmedLen} / 500</span>
+            </div>
             <textarea
               id={`reject-reason-${item.id}`}
               rows={3}
+              minLength={5}
               maxLength={500}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="Explain what the uploader should fix (at least 5 characters)."
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               required
             />
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="ghost" size="sm" onClick={() => setRejecting(false)}>Cancel</Button>
-              <Button type="submit" variant="destructive" size="sm" disabled={busy}>Confirm reject</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setRejecting(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="destructive" size="sm" disabled={busy || trimmedLen < 5}>
+                Confirm reject
+              </Button>
             </div>
           </form>
         ) : null}

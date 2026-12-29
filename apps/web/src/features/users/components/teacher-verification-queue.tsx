@@ -4,7 +4,8 @@ import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { StatePanel } from "@/components/state-panel";
+import { LoadingState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useCollegeDetail } from "@/features/academic/hooks";
@@ -31,8 +32,8 @@ export function TeacherVerificationQueue() {
       </div>
       <p className="portal-info">You verify teachers who register for {collegeName}.</p>
       {queue.isPending ? <LoadingState label="Loading teachers…" /> : null}
-      {queue.isError ? <ErrorState title="Could not load teachers" description={getErrorMessage(queue.error)} onRetry={() => void queue.refetch()} /> : null}
-      {queue.data?.length === 0 ? <EmptyState title={tab === "waiting" ? "No teachers are waiting." : "No verified teachers yet."} /> : null}
+      {queue.isError ? <StatePanel variant="error" title="Could not load teachers" description={getErrorMessage(queue.error)} action={<Button type="button" variant="outline" onClick={() => void queue.refetch()}>Retry</Button>} /> : null}
+      {queue.data?.length === 0 ? <StatePanel variant="queue" title={tab === "waiting" ? "No teachers are waiting" : "No verified teachers yet"} description={tab === "waiting" ? `New teacher registrations for ${collegeName} will appear here.` : "Approved teachers for your college appear here."} /> : null}
       {queue.data && queue.data.length > 0 ? (
         <div className="portal-table teacher-table">
           <div className="portal-table-head"><span>TEACHER</span><span>DEPARTMENTS</span><span>{tab === "waiting" ? "EMAIL" : "STATUS"}</span><span>{tab === "waiting" ? "DECISION" : "ACTIONS"}</span></div>

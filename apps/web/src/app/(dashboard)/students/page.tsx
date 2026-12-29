@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { RequireAuth } from "@/components/auth-guard";
+import { StatePanel } from "@/components/state-panel";
 import { LoadingState } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks/use-auth";
 import { useApproveStudent, useBatchStudents, useRejectStudent, useStudentVerifications } from "@/features/users/hooks";
 import type { BatchStudentItem, StudentVerificationItem } from "@/features/users/types";
@@ -63,8 +65,8 @@ function StudentsContent() {
 
 function VerificationList({ items, loading, error, onRetry }: { items: StudentVerificationItem[]; loading: boolean; error: string | null; onRetry: () => void }) {
   if (loading) return <LoadingState label="Loading students awaiting verification…" />;
-  if (error) return <div className="students-state error" role="alert">{error}<button type="button" onClick={onRetry}>Retry</button></div>;
-  if (items.length === 0) return <div className="students-state">No students are waiting.</div>;
+  if (error) return <StatePanel variant="error" title="Could not load pending students" description={error} action={<Button type="button" variant="outline" onClick={onRetry}>Retry</Button>} />;
+  if (items.length === 0) return <StatePanel variant="queue" title="No students are waiting" description="New student registrations for your batch will appear here for verification." />;
 
   return (
     <>
@@ -116,8 +118,8 @@ function DecisionActions({ item }: { item: StudentVerificationItem }) {
 
 function MemberList({ items, isCr, loading, error, onRetry }: { items: BatchStudentItem[]; isCr: boolean; loading: boolean; error: string | null; onRetry: () => void }) {
   if (loading) return <LoadingState label="Loading batch members…" />;
-  if (error) return <div className="students-state error" role="alert">{error}<button type="button" onClick={onRetry}>Retry</button></div>;
-  if (items.length === 0) return <div className="students-state">No members yet.</div>;
+  if (error) return <StatePanel variant="error" title="Could not load batch members" description={error} action={<Button type="button" variant="outline" onClick={onRetry}>Retry</Button>} />;
+  if (items.length === 0) return <StatePanel variant="library" title="No members yet" description="Verified students in your batch will appear here." />;
 
   return (
     <>

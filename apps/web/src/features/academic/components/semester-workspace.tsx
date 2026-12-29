@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { StatePanel } from "@/components/state-panel";
 import { ErrorState, LoadingState } from "@/components/states";
 import { useMe } from "@/features/auth/hooks/use-auth";
 import { useChangeResourceVisibility, useDeleteResourceAsCr } from "@/features/resources/hooks";
@@ -402,7 +403,20 @@ export function SemesterWorkspace({ semesterId }: { semesterId: string }) {
           {visibleResources.map((item) => renderResourceRow(item, true))}
         </div>
         {!resources.isPending && !resources.isError && visibleResources.length === 0 ? (
-          <div className="semester-empty"><strong>No files in this category yet.</strong><Link href={`/upload?semesterId=${semester.id}&semesterCourseId=${selectedCourse?.id ?? ""}&categoryId=${activeCategory?.id ?? ""}`}><Upload />Upload</Link></div>
+          <StatePanel
+            variant="folder"
+            className="rounded-none border-x-0 border-b-0 border-t border-[var(--line)] shadow-none"
+            title="No files in this category yet"
+            description="Upload notes, slides, or past papers to share them with this course."
+            action={
+              <Button asChild>
+                <Link href={`/upload?semesterId=${semester.id}&semesterCourseId=${selectedCourse?.id ?? ""}&categoryId=${activeCategory?.id ?? ""}`}>
+                  <Upload className="size-4" aria-hidden="true" />
+                  Upload
+                </Link>
+              </Button>
+            }
+          />
         ) : null}
       </section>
       </>}

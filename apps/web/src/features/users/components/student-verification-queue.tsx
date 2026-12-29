@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { EmptyState, ErrorState, LoadingState } from "@/components/states";
+import { StatePanel } from "@/components/state-panel";
+import { LoadingState } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -48,15 +49,17 @@ export function StudentVerificationQueue() {
 
       {queue.isPending ? <LoadingState label="Loading the student queue…" /> : null}
       {queue.isError ? (
-        <ErrorState
+        <StatePanel
+          variant="error"
           title="Could not load the student queue"
-          description={queue.error instanceof Error ? queue.error.message : undefined}
-          onRetry={() => void queue.refetch()}
+          description={queue.error instanceof Error ? queue.error.message : "Check your connection and try again."}
+          action={<Button type="button" variant="outline" onClick={() => void queue.refetch()}>Retry</Button>}
         />
       ) : null}
       {queue.data && queue.data.length === 0 ? (
-        <EmptyState
-          title={status === "PENDING_VERIFICATION" ? "No student is waiting" : "Nothing here"}
+        <StatePanel
+          variant="queue"
+          title={status === "PENDING_VERIFICATION" ? "No student is waiting" : "Nothing in this view"}
           description={
             status === "PENDING_VERIFICATION"
               ? "New registrations of your batch will show up in this list."
@@ -105,15 +108,16 @@ function StudentRow({ item }: { item: StudentVerificationItem }) {
       <CardContent className="flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-col gap-1">
-            <p className="font-medium">
-              {item.name} <span className="text-muted-foreground">· {item.regNo}</span>
+            <p className="flex flex-wrap items-baseline gap-x-2 font-medium">
+              <span>{item.name}</span>
+              <span className="text-sm text-muted-foreground nk-tabular">{item.regNo}</span>
             </p>
-            <p className="text-sm text-muted-foreground">{item.email}</p>
+            <p className="break-all text-sm text-muted-foreground">{item.email}</p>
             <p className="text-sm text-muted-foreground">
-              {item.college.name} · {item.department.name} · {item.session.name}
+              {item.college.name}, {item.department.name}, {item.session.name}
             </p>
-            <p className="text-xs text-muted-foreground">
-              Registered {formatDate(item.registeredAt)} ·{" "}
+            <p className="text-xs text-muted-foreground nk-tabular">
+              Registered {formatDate(item.registeredAt)} —{" "}
               {item.emailVerifiedAt ? `Email verified ${formatDateTime(item.emailVerifiedAt)}` : "Email not verified"}
             </p>
           </div>

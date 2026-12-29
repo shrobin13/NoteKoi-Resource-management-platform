@@ -3,16 +3,18 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium leading-4 whitespace-nowrap transition-colors",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "text-foreground",
-        success: "border-transparent bg-emerald-100 text-emerald-800",
-        warning: "border-transparent bg-amber-100 text-amber-900",
-        destructive: "border-transparent bg-red-100 text-red-800",
+        default: "border-transparent bg-[var(--primary-fill)] text-[var(--primary-on)]",
+        secondary: "border-transparent bg-[var(--surface-2)] text-[var(--text-2)]",
+        outline: "border-[var(--line-strong)] bg-transparent text-[var(--text-2)]",
+        planned: "border-dashed border-[var(--line-strong)] bg-transparent text-[var(--text-2)]",
+        success: "border-transparent bg-[hsl(var(--success-soft))] text-[var(--pond)]",
+        warning: "border-transparent bg-[hsl(var(--warning-soft))] text-[var(--amber)]",
+        destructive: "border-transparent bg-[hsl(var(--danger-soft))] text-[var(--rose)]",
+        koi: "border-transparent bg-[var(--koi)] text-white",
       },
     },
     defaultVariants: { variant: "default" },

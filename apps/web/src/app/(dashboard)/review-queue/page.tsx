@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { RequireAuth } from "@/components/auth-guard";
+import { StatePanel } from "@/components/state-panel";
 import { LoadingState } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { useMe } from "@/features/auth/hooks/use-auth";
 import {
   useApproveResource,
@@ -84,8 +86,25 @@ function ReviewQueueContent() {
         <button type="button" role="tab" aria-selected={tab === "done"} className={tab === "done" ? "active" : ""} onClick={() => { setTab("done"); setReasonFor(""); }}>Done</button>
       </div>
       {isLoading ? <LoadingState label="Loading review requests…" /> : null}
-      {errorQuery ? <div className="review-state error" role="alert">{getErrorMessage(errorQuery.error)}<button type="button" onClick={() => void errorQuery.refetch()}>Retry</button></div> : null}
-      {!isLoading && !errorQuery && entries.length === 0 ? <div className="review-state">Nothing is waiting for review.</div> : null}
+      {errorQuery ? (
+        <StatePanel
+          variant="error"
+          title="Could not load review queue"
+          description={getErrorMessage(errorQuery.error)}
+          action={<Button type="button" variant="outline" onClick={() => void errorQuery.refetch()}>Retry</Button>}
+        />
+      ) : null}
+      {!isLoading && !errorQuery && entries.length === 0 ? (
+        <StatePanel
+          variant="queue"
+          title={tab === "done" ? "No completed reviews yet" : "Nothing is waiting for review"}
+          description={
+            tab === "done"
+              ? "Approved, rejected, and deletion decisions for your batch will appear here."
+              : "New uploads and deletion requests in your assigned batch will show up here."
+          }
+        />
+      ) : null}
       {!isLoading && !errorQuery && entries.length > 0 ? (
         <div className="review-table">
           <div className="review-table-head"><span>FILE AND REQUEST</span><span>WHERE</span><span>FROM</span><span>DECISION</span></div>
@@ -188,11 +207,11 @@ function ReviewRow({ entry, done, reasonOpen, onToggleReason, onOpenResource }: 
             <div className="review-chips">
               <span className={`request-chip ${requestType.toLowerCase().replaceAll(" ", "-")}`}>{requestType}</span>
               <span className="review-neutral-chip">{kind}</span>
-              <span className="review-neutral-chip">{sizeLabel(bytes)}</span>
-              {version ? <span className="review-neutral-chip">v{version}</span> : null}
+              <span className="review-neutral-chip nk-tabular">{sizeLabel(bytes)}</span>
+              {version ? <span className="review-neutral-chip nk-tabular">v{version}</span> : null}
             </div>
             {deletionItem ? <p className="review-reason-text">Reason: {deletionItem.reason}</p> : null}
-            {actionError ? <p className="review-api-error" role="alert">{actionError}</p> : null}
+            {!reasonOpen && actionError ? <p className="review-api-error" role="alert">{actionError}</p> : null}
           </div>
         </div>
         <div className="review-where"><small>{whereLabel}</small><div className="review-chips"><span className="where-chip semester">{semester ?? sessionName ?? "Batch"}</span><span className="where-chip course">{course}</span>{category ? <span className="where-chip category">{category}</span> : null}</div></div>
