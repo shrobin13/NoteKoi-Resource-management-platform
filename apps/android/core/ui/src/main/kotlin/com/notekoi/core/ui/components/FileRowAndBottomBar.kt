@@ -2,6 +2,7 @@ package com.notekoi.core.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,15 +15,18 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,7 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -241,10 +247,41 @@ data class BottomBarTabItem(
 )
 
 /**
+ * Pure geometry for the sliding pill inside [NoteKoiBottomBar].
+ * Accounts for inter-tab spacing and the wider active tab weight used at fontScale >= 1.5f.
+ */
+data class BottomBarPillLayout(
+    val pillWidthPx: Float,
+    val pillOffsetPx: Float,
+)
+
+fun computeBottomBarPillLayout(
+    trackWidthPx: Float,
+    innerPaddingPx: Float,
+    gapPx: Float,
+    tabCount: Int,
+    selectedIndex: Int,
+    selectedWeight: Float = 1f,
+): BottomBarPillLayout {
+    if (tabCount <= 0) return BottomBarPillLayout(0f, 0f)
+    val clampedIndex = selectedIndex.coerceIn(0, tabCount - 1)
+    val totalGaps = gapPx * (tabCount - 1).coerceAtLeast(0)
+    val availableWidth = (trackWidthPx - innerPaddingPx * 2f - totalGaps).coerceAtLeast(0f)
+    val safeSelectedWeight = selectedWeight.coerceAtLeast(1f)
+    val totalWeight = (tabCount - 1).coerceAtLeast(0) * 1f + safeSelectedWeight
+    val unitWidth = availableWidth / totalWeight
+    return BottomBarPillLayout(
+        pillWidthPx = unitWidth * safeSelectedWeight,
+        pillOffsetPx = clampedIndex * (unitWidth + gapPx),
+    )
+}
+
+/**
  * Floating pill-shaped glass BottomBar matching the PNGs.
  * Uses Haze backdrop blur when [hazeState] is provided (RenderEffect on API 31+,
  * translucent frosted fallback on API 26-30).
- * Active tab uses the warm gold activeTab pill (#F0D9AC light / #50391A dark).
+ * Active tab uses the warm gold activeTab pill (#F0D9AC light / #50391A dark) that
+ * glides fluidly across the track with the same 450ms overshoot curve as [SegmentedSummaryCard].
  * Keeps full tab labels (including "My Space") and shows labels only on the selected
  * tab when fontScale >= 1.5f (avoids "My S..." / "Cons..." truncation on 360dp phones)
  * while preserving TalkBack contentDescription on all tabs.
@@ -261,11 +298,14 @@ fun NoteKoiBottomBar(
     val ext = NoteKoiTokens.colors
     val spacing = NoteKoiTokens.spacing
     val sizes = NoteKoiTokens.sizes
+    val density = LocalDensity.current
     val reducedMotion = rememberIsReducedMotionEnabled()
-    val hideUnselectedLabels = LocalDensity.current.fontScale >= 1.5f
+    val hideUnselectedLabels = density.fontScale >= 1.5f
     val outerHorizontalPadding = if (tabs.size >= 5) spacing.md else spacing.lg
     val tabInnerHorizontalPadding = if (tabs.size >= 5) 2.dp else spacing.xs
     val tabGap = if (tabs.size >= 5) 2.dp else spacing.xs
+    val selectedIndex = tabs.indexOfFirst { it.id == selectedTabId }.coerceAtLeast(0)
+    val pillShape = RoundedCornerShape(28.dp)
 
     Box(
         modifier = modifier
@@ -279,78 +319,124 @@ fun NoteKoiBottomBar(
             elevation = 10.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(spacing.xs),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(tabGap),
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                tabs.forEach { tab ->
-                    val isSelected = tab.id == selectedTabId
-                    val showLabel = !hideUnselectedLabels || isSelected
-                    val tabInteractionSource = remember { MutableInteractionSource() }
-                    val pillColor by animateColorAsState(
-                        targetValue = if (isSelected) ext.activeTab else Color.Transparent,
-                        animationSpec = if (reducedMotion) snap() else tween(NoteKoiMotion.Durations.fast, easing = NoteKoiMotion.Easings.standard),
-                        label = "bottom_bar_pill_${tab.id}",
+                val trackWidthPx = with(density) { maxWidth.toPx() }
+                val innerPaddingPx = with(density) { spacing.xs.toPx() }
+                val gapPx = with(density) { tabGap.toPx() }
+                val targetPill = computeBottomBarPillLayout(
+                    trackWidthPx = trackWidthPx,
+                    innerPaddingPx = innerPaddingPx,
+                    gapPx = gapPx,
+                    tabCount = tabs.size,
+                    selectedIndex = selectedIndex,
+                    selectedWeight = if (hideUnselectedLabels) 1.55f else 1f,
+                )
+                val pillAnimSpec = if (reducedMotion) {
+                    snap<Float>()
+                } else {
+                    tween(
+                        durationMillis = NoteKoiMotion.Durations.segmentedPill,
+                        easing = NoteKoiMotion.Easings.pillOvershoot,
                     )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) ext.onActiveTab else colors.onSurfaceVariant,
-                        animationSpec = if (reducedMotion) snap() else tween(NoteKoiMotion.Durations.fast, easing = NoteKoiMotion.Easings.standard),
-                        label = "bottom_bar_content_${tab.id}",
-                    )
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(if (hideUnselectedLabels && isSelected) 1.55f else 1f)
-                            .defaultMinSize(minHeight = sizes.minTouchTarget)
-                            .pressScale(tabInteractionSource)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(pillColor)
-                            .semantics {
-                                contentDescription = if (tab.hasDot) "${tab.label}, items need review" else tab.label
-                            }
-                            .clickable(
-                                interactionSource = tabInteractionSource,
-                                indication = null,
-                                role = Role.Tab,
-                            ) { onSelectTab(tab.id) }
-                            .padding(horizontal = tabInnerHorizontalPadding, vertical = spacing.sm),
-                    ) {
-                        Box(contentAlignment = Alignment.TopEnd) {
-                            Icon(
-                                imageVector = if (isSelected) tab.selectedIcon else tab.icon,
-                                contentDescription = null,
-                                tint = contentColor,
-                                modifier = Modifier.size(sizes.iconMd),
+                }
+                val animatedOffsetPx by animateFloatAsState(
+                    targetValue = targetPill.pillOffsetPx,
+                    animationSpec = pillAnimSpec,
+                    label = "bottom_bar_pill_offset",
+                )
+                val pillWidthDp = with(density) { targetPill.pillWidthPx.toDp() }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(spacing.xs)
+                        .clip(pillShape),
+                ) {
+                    // Single fluid sliding pill behind the tabs (matches SegmentedSummaryCard)
+                    if (tabs.isNotEmpty() && targetPill.pillWidthPx > 0f) {
+                        Box(modifier = Modifier.matchParentSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .width(pillWidthDp)
+                                    .fillMaxHeight()
+                                    .graphicsLayer { translationX = animatedOffsetPx }
+                                    .shadow(elevation = 2.dp, shape = pillShape)
+                                    .background(ext.activeTab, pillShape),
                             )
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = tab.hasDot,
-                                enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(NoteKoiMotion.Durations.fast)) + scaleIn(initialScale = 0.6f),
-                                exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(120)) + scaleOut(targetScale = 0.6f),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.error),
-                                )
-                            }
                         }
-                        if (showLabel) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(tabGap),
+                    ) {
+                        tabs.forEach { tab ->
+                            val isSelected = tab.id == selectedTabId
+                            val showLabel = !hideUnselectedLabels || isSelected
+                            val tabInteractionSource = remember { MutableInteractionSource() }
+                            val contentColor by animateColorAsState(
+                                targetValue = if (isSelected) ext.onActiveTab else colors.onSurfaceVariant,
+                                animationSpec = if (reducedMotion) snap() else tween(
+                                    durationMillis = NoteKoiMotion.Durations.fast,
+                                    easing = NoteKoiMotion.Easings.standard,
                                 ),
-                                color = contentColor,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center,
+                                label = "bottom_bar_content_${tab.id}",
                             )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(if (hideUnselectedLabels && isSelected) 1.55f else 1f)
+                                    .defaultMinSize(minHeight = sizes.minTouchTarget)
+                                    .pressScale(tabInteractionSource)
+                                    .clip(pillShape)
+                                    .semantics {
+                                        contentDescription = if (tab.hasDot) "${tab.label}, items need review" else tab.label
+                                    }
+                                    .clickable(
+                                        interactionSource = tabInteractionSource,
+                                        indication = null,
+                                        role = Role.Tab,
+                                    ) { onSelectTab(tab.id) }
+                                    .padding(horizontal = tabInnerHorizontalPadding, vertical = spacing.sm),
+                            ) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Icon(
+                                        imageVector = if (isSelected) tab.selectedIcon else tab.icon,
+                                        contentDescription = null,
+                                        tint = contentColor,
+                                        modifier = Modifier.size(sizes.iconMd),
+                                    )
+                                    androidx.compose.animation.AnimatedVisibility(
+                                        visible = tab.hasDot,
+                                        enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(NoteKoiMotion.Durations.fast)) + scaleIn(initialScale = 0.6f),
+                                        exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(120)) + scaleOut(targetScale = 0.6f),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.error),
+                                        )
+                                    }
+                                }
+                                if (showLabel) {
+                                    Text(
+                                        text = tab.label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        ),
+                                        color = contentColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

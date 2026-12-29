@@ -25,8 +25,23 @@ import com.notekoi.core.model.*
 import com.notekoi.core.ui.theme.LocalNoteKoiColors
 import com.notekoi.core.ui.theme.NoteKoiMonoStyle
 import com.notekoi.core.ui.theme.NoteKoiTheme
+import com.notekoi.core.ui.theme.NoteKoiTokens
 import com.notekoi.core.ui.theme.noteKoiCardContainerColor
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+private val expiryDisplayFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
+
+private fun formatRoleExpiry(raw: String): String {
+    val parsedDate = runCatching { Instant.parse(raw).atZone(ZoneOffset.UTC).toLocalDate() }
+        .recoverCatching { LocalDate.parse(raw.take(10)) }
+        .getOrNull()
+    return parsedDate?.format(expiryDisplayFormatter) ?: raw
+}
 
 /**
  * Full-Screen Multi-College Profile & Identity Page.
@@ -77,16 +92,14 @@ fun ProfileScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = NoteKoiTokens.spacing.screenBottomInset + 24.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Title Header
-        Text(
-            text = "Profile & Identity",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-
         // 1. Verified Identity Card (12dp rounded, 1dp hairline border)
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -315,9 +328,10 @@ fun ProfileScreen(
 
                                     role.expiresAt?.let { exp ->
                                         Text(
-                                            text = "Exp: $exp",
-                                            style = NoteKoiMonoStyle.copy(fontSize = 12.sp),
+                                            text = "Exp ${formatRoleExpiry(exp)}",
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
                                         )
                                     }
                                 }

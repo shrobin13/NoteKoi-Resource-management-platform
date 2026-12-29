@@ -131,7 +131,10 @@ class AuthorityNavigationTest {
         assertTrue(AuthorityDestination.ADMIN_HEALTH in allDestinations)
         assertTrue(AuthorityDestination.ADMIN_SESSIONS in allDestinations)
         assertTrue(AuthorityDestination.ADMIN_AUDIT_LOGS in allDestinations)
-        assertEquals(10, allDestinations.size)
+        assertTrue(AuthorityDestination.SUBADMIN_TEACHER_VERIFICATION in allDestinations)
+        assertTrue(AuthorityDestination.SUBADMIN_ROLES in allDestinations)
+        assertTrue(AuthorityDestination.CR_STUDENT_VERIFICATION in allDestinations)
+        assertEquals(13, allDestinations.size)
     }
 
     @Test
@@ -200,11 +203,11 @@ class AuthorityNavigationTest {
     }
 
     @Test
-    fun `consoleHubItemsFor excludes ADMIN_HEALTH so Platform Admin shows 9 rows`() {
+    fun `consoleHubItemsFor excludes ADMIN_HEALTH so Platform Admin shows 12 rows`() {
         val admin = makeUser(type = UserType.PLATFORM_ADMIN)
         val section = authoritySectionsFor(admin).single()
         val hubItems = consoleHubItemsFor(section)
-        assertEquals(9, hubItems.size)
+        assertEquals(12, hubItems.size)
         assertTrue(AuthorityDestination.ADMIN_HEALTH !in hubItems)
         assertEquals(AuthorityDestination.ADMIN_COLLEGES, defaultAuthorityDestinationFor(admin))
     }
