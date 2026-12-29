@@ -141,6 +141,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {semesters.data?.map((semester) => <Link key={semester.id} href={`/semesters/${semester.id}`} className={cn("semester-link", pathname === `/semesters/${semester.id}` && "active")}>{semester.name}</Link>)}
           <Link href="/published" className={cn("shell-nav-item", pathname === "/published" && "active")}><BookOpen /> <span>Published</span></Link>
           <Link href="/platform-files" className={cn("shell-nav-item", pathname === "/platform-files" && "active")}><Globe2 /> <span>Platform files</span></Link>
+        {isCr ? <>
+          <div className="shell-nav-group">Governance</div>
+          <Link href="/review-queue" className={cn("shell-nav-item", pathname === "/review-queue" && "active")}><ClipboardCheck /> <span>Review queue</span></Link>
+          <Link href="/admin/verifications" className={cn("shell-nav-item", pathname === "/admin/verifications" && "active")}><ClipboardCheck /> <span>Verifications</span></Link>
+          <Link href="/admin/moderation" className={cn("shell-nav-item", pathname === "/admin/moderation" && "active")}><ClipboardCheck /> <span>Moderation</span></Link>
+          <Link href="/admin/governance" className={cn("shell-nav-item", pathname === "/admin/governance" && "active")}><ClipboardCheck /> <span>Governance</span></Link>
+        </> : null}
         </> : <>
         <Link href="/dashboard" className={cn("shell-nav-item", pathname === "/dashboard" && "active")}>
           <Home /> <span>Dashboard</span>
@@ -272,7 +279,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/dashboard" className={pathname === "/dashboard" ? "active" : ""}><Home />Home</Link>
           <Link href="/my-files" className={pathname === "/my-files" ? "active" : ""}><Upload />Files</Link>
           <Link href={semesters.data?.[0] ? `/semesters/${semesters.data[0].id}` : "/semesters"} className={pathname.startsWith("/semesters") ? "active" : ""}><LayoutGrid />Semesters</Link>
-          <Link href="/published" className={pathname === "/published" ? "active" : ""}><BookOpen />Published</Link>
+          {isCr
+            ? <Link href="/review-queue" className={pathname === "/review-queue" ? "active" : ""}><ClipboardCheck />Queue</Link>
+            : <Link href="/published" className={pathname === "/published" ? "active" : ""}><BookOpen />Published</Link>}
         </> : <>
         <Link href="/dashboard" className={pathname === "/dashboard" ? "active" : ""}><Home />Home</Link>
         <Link href={semesters.data?.[0] ? `/semesters/${semesters.data[0].id}` : "/semesters"} className={pathname.startsWith("/semesters") || pathname.startsWith("/courses") ? "active" : ""}><LayoutGrid />Semesters</Link>

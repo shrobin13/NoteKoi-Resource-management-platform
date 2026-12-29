@@ -53,6 +53,9 @@ function DashboardContent() {
 
   if (user.type === "TEACHER" && profile?.kind === "teacher") {
     const teacherShortcuts = [
+      ...(user.roles.some((role) => role.role === "CR" || role.role === "CO_CR")
+        ? [{ href: "/review-queue", title: "Review queue", description: "Review resources for your assigned department and session.", icon: ClipboardCheck }]
+        : []),
       { href: "/my-files", title: "My files", description: "Manage your course files and batch permissions.", icon: LayoutGrid },
       { href: "/published", title: "Published", description: "Review files shared with batches or everyone.", icon: Building2 },
       { href: "/platform-files", title: "Platform files", description: "Browse teacher files shared across NoteKoi.", icon: Upload },
